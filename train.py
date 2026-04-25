@@ -6,6 +6,7 @@ from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader
 
+from core.config import AnviaNetConfig
 from core.dataset import BDD100KDataset
 from core.loss import TotalLoss
 from core.model import AnviaNet
@@ -21,11 +22,16 @@ def parse_arguments():
     data_group.add_argument("--checkpoint_directory", type=str, default="./checkpoints", help="Directory to save checkpoints")
     data_group.add_argument("--worker_count", type=int, default=4, help="Data loader workers")
 
+    model_group = parser.add_argument_group("Model Configuration")
+    model_group.add_argument("--image_height", type=int, default=360, help="Target image height")
+    model_group.add_argument("--image_width", type=int, default=640, help="Target image width")
+
     optimization_group = parser.add_argument_group("Optimization Strategy")
     optimization_group.add_argument("--epochs", type=int, default=100, help="Total epochs")
     optimization_group.add_argument("--batch_size", type=int, default=16, help="Batch size")
     optimization_group.add_argument("--learning_rate", type=float, default=5e-4, help="Learning rate")
     optimization_group.add_argument("--weight_decay", type=float, default=5e-4, help="Weight decay")
+    optimization_group.add_argument("--min_learning_rate", type=float, default=1e-6, help="Minimum learning rate")
 
     arguments, _ = parser.parse_known_args()
 
@@ -38,15 +44,18 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"[SYSTEM] Device: {device.type.upper()}")
 
+    print("[CONFIG] Initializing AnviaNet configuration...")
+    config = AnviaNetConfig(image_height=arguments.image_height, image_width=arguments.image_width)
+
     print("[DATA] Loading BDD100K dataset...")
-    train_loader = DataLoader(BDD100KDataset(arguments.data_root_path, image_height=360, image_width=640, is_train=True), batch_size=arguments.batch_size, shuffle=True, num_workers=arguments.worker_count, pin_memory=True, drop_last=True)
-    validation_loader = DataLoader(BDD100KDataset(arguments.data_root_path, image_height=360, image_width=640, is_train=False), batch_size=arguments.batch_size, shuffle=False, num_workers=arguments.worker_count, pin_memory=True)
+    train_loader = DataLoader(BDD100KDataset(arguments.data_root_path, config, is_train=True), batch_size=arguments.batch_size, shuffle=True, num_workers=arguments.worker_count, pin_memory=True, drop_last=True)
+    validation_loader = DataLoader(BDD100KDataset(arguments.data_root_path, config, is_train=False), batch_size=arguments.batch_size, shuffle=False, num_workers=arguments.worker_count, pin_memory=True)
 
     print("[MODEL] Assembling AnviaNet model...")
-    model = AnviaNet().to(device)
-    criterion = TotalLoss()
+    model = AnviaNet(config).to(device)
+    criterion = TotalLoss(config.loss)
     optimizer = AdamW(model.parameters(), lr=arguments.learning_rate, weight_decay=arguments.weight_decay)
-    scheduler = CosineAnnealingLR(optimizer, T_max=arguments.epochs, eta_min=1e-6)
+    scheduler = CosineAnnealingLR(optimizer, T_max=arguments.epochs, eta_min=arguments.min_learning_rate)
     scaler = torch.amp.GradScaler(device="cuda", enabled=device.type == "cuda")
 
     best_miou = 0.0
@@ -59,7 +68,7 @@ def main():
         print(f"\n[TRAIN] --- Epoch [{epoch}/{arguments.epochs}] ---")
 
         average_train_loss = train_one_epoch(model, train_loader, criterion, optimizer, scaler, device, epoch=epoch, max_epochs=arguments.epochs, scheduler=scheduler)
-        drivable_area_miou, lane_line_accuracy, lane_line_iou = evaluate(model, validation_loader, device)
+        drivable_area_miou, lane_line_accuracy, lane_line_iou = evaluate(model, validation_loader, device, class_count=config.class_count, lane_line_class_id=config.loss.lane_line_class_id)
         current_miou = (drivable_area_miou + lane_line_iou) / 2.0
 
         if current_miou > best_miou:
@@ -105,7 +114,7 @@ def main():
     print(f"Best Lane Line Accuracy: {best_lane_line_accuracy*100:10.2f}%")
     print(f"Best Lane Line IoU     : {best_lane_line_iou*100:10.2f}%")
     print("-" * 50)
-    flops, parameters = get_model_complexity(model, batch_size=1, channels=3, image_height=360, image_width=640, device=device)
+    flops, parameters = get_model_complexity(model, batch_size=1, channels=3, image_height=arguments.image_height, image_width=arguments.image_width, device=device)
     print(f"Complexity             : FLOPs: {flops} | Parameters: {parameters}")
     print("=" * 50 + "\n")
 

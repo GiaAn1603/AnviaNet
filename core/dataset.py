@@ -72,15 +72,19 @@ def augment_hsv(image, hue_gain=0.015, saturation_gain=0.7, value_gain=0.4):
 
 
 class BDD100KDataset(Dataset):
-    def __init__(self, data_root_path, image_height, image_width, is_train):
+    def __init__(self, data_root_path, config, is_train):
         self.is_train = is_train
         self.dataset_split = "train" if is_train else "val"
         self.image_directory = os.path.join(data_root_path, "images", self.dataset_split)
         self.drivable_area_directory = os.path.join(data_root_path, "segments", self.dataset_split)
         self.lane_line_directory = os.path.join(data_root_path, "lane", self.dataset_split)
         self.image_names = [name for name in os.listdir(self.image_directory) if name.endswith(".jpg")]
-        self.target_height = image_height
-        self.target_width = image_width
+        self.target_height = config.image_height
+        self.target_width = config.image_width
+
+        self.perspective_probability = config.perspective_probability
+        self.hsv_probability = config.hsv_probability
+        self.flip_probability = config.flip_probability
 
     def __len__(self):
         return len(self.image_names)
@@ -98,13 +102,13 @@ class BDD100KDataset(Dataset):
         lane_line_mask = cv2.imread(lane_line_path, flags=cv2.IMREAD_GRAYSCALE)
 
         if self.is_train:
-            if random.random() < 0.5:
+            if random.random() < self.perspective_probability:
                 image, drivable_area_mask, lane_line_mask = random_perspective(image, drivable_area_mask, lane_line_mask)
 
-            if random.random() < 0.5:
+            if random.random() < self.hsv_probability:
                 image = augment_hsv(image)
 
-            if random.random() < 0.5:
+            if random.random() < self.flip_probability:
                 image = cv2.flip(image, flipCode=1)
                 drivable_area_mask = cv2.flip(drivable_area_mask, flipCode=1)
                 lane_line_mask = cv2.flip(lane_line_mask, flipCode=1)
