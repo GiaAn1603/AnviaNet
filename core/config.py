@@ -25,7 +25,10 @@ class AnviaNetConfig:
 
     perspective_probability: float = 0.5
     hsv_probability: float = 0.5
+    crop_probability: float = 0.1
     flip_probability: float = 0.5
+    bilateral_probability: float = 0.1
+    gaussian_probability: float = 0.1
 
     encoder_in_channels: int = 116
     encoder_out_channels: int = 128
