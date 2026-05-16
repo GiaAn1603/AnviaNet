@@ -49,6 +49,9 @@ class AnviaNetConfig:
 
     loss: LossConfig = field(default_factory=LossConfig)
 
+    momentum: float = 0.9
+    epsilon: float = 1e-8
+
     def __post_init__(self):
         downsample_factor = 8
         feature_height = self.image_height // downsample_factor

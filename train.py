@@ -73,7 +73,7 @@ def main():
     print("[MODEL] Assembling AnviaNet model...")
     model = AnviaNet(config).to(device)
     criterion = TotalLoss(config.loss)
-    optimizer = AdamW(model.parameters(), lr=arguments.learning_rate, weight_decay=arguments.weight_decay)
+    optimizer = AdamW(model.parameters(), lr=arguments.learning_rate, weight_decay=arguments.weight_decay, betas=(config.momentum, 0.999), eps=config.epsilon)
     scheduler = CosineAnnealingLR(optimizer, T_max=arguments.epochs, eta_min=arguments.min_learning_rate)
     scaler = torch.amp.GradScaler(device="cuda", enabled=device.type == "cuda")
 
