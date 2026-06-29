@@ -20,6 +20,7 @@ class LossConfig:
     focal_gamma: float = 2.0
 
     warmup_epochs: float = 5.0
+    auxiliary_weight: float = 0.4
 
 
 @dataclass
