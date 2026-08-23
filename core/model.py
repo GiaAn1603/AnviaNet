@@ -21,7 +21,7 @@ class ShuffleNetEncoder(nn.Module):
         super().__init__()
 
         backbone = shufflenet_v2_x1_0(weights=ShuffleNet_V2_X1_0_Weights.DEFAULT)
-        self.stem_conv = nn.Sequential(nn.Conv2d(5, 24, 3, stride=2, padding=1, bias=False), nn.BatchNorm2d(24), nn.ReLU(inplace=True))
+        self.stem_conv = nn.Sequential(nn.Conv2d(5, 24, kernel_size=3, stride=2, padding=1, bias=False), nn.BatchNorm2d(24), nn.ReLU(inplace=True))
         self._initialize_weights(backbone)
 
         self.maxpool = backbone.maxpool
@@ -32,8 +32,8 @@ class ShuffleNetEncoder(nn.Module):
         self.efficient_pyramid_module = EfficientPyramidModule(config.encoder_out_channels, config.encoder_out_channels, split_groups=config.encoder_epm_split_groups, dilations=config.encoder_epm_dilations)
         self.full_scale_attention_module = FullScaleAttentionModule(config.encoder_out_channels, config.encoder_out_channels, sge_groups=config.encoder_fsa_sge_groups, ema_split_factor=config.encoder_fsa_ema_split_factor)
 
-        self.half_skip_compressor = nn.Sequential(nn.Conv2d(24, config.encoder_half_skip_channels, 1, bias=False), nn.BatchNorm2d(config.encoder_half_skip_channels), nn.PReLU(config.encoder_half_skip_channels))
-        self.quarter_skip_compressor = nn.Sequential(nn.Conv2d(24, config.encoder_quarter_skip_channels, 1, bias=False), nn.BatchNorm2d(config.encoder_quarter_skip_channels), nn.PReLU(config.encoder_quarter_skip_channels))
+        self.half_skip_compressor = nn.Sequential(nn.Conv2d(24, config.encoder_half_skip_channels, kernel_size=1, bias=False), nn.BatchNorm2d(config.encoder_half_skip_channels), nn.PReLU(config.encoder_half_skip_channels))
+        self.quarter_skip_compressor = nn.Sequential(nn.Conv2d(24, config.encoder_quarter_skip_channels, kernel_size=1, bias=False), nn.BatchNorm2d(config.encoder_quarter_skip_channels), nn.PReLU(config.encoder_quarter_skip_channels))
 
     @torch.no_grad()
     def _initialize_weights(self, backbone):
@@ -81,22 +81,22 @@ class ContextAwareAttentionModule(nn.Module):
     def __init__(self, config):
         super().__init__()
 
-        self.bin_size = config.caam_bin_size
-        self.class_activation_conv = nn.Conv2d(config.caam_in_channels, config.caam_activation_channels, 1)
-        self.class_activation_pool = nn.AdaptiveAvgPool2d(config.caam_bin_size)
+        self.bin_size = (config.caam_bin_height, config.caam_bin_width)
+        self.class_activation_conv = nn.Conv2d(config.caam_in_channels, config.caam_activation_channels, kernel_size=1)
+        self.class_activation_pool = nn.AdaptiveAvgPool2d((config.caam_bin_height, config.caam_bin_width))
         self.sigmoid = nn.Sigmoid()
 
-        bins_height, bins_width = config.caam_bin_size
+        bins_height, bins_width = self.bin_size
         total_bins = bins_height * bins_width
         self.graph_convolution_network = GraphConvolutionNetwork(total_bins, config.caam_in_channels)
-        self.local_to_global_conv = nn.Conv2d(total_bins, 1, 1)
+        self.local_to_global_conv = nn.Conv2d(total_bins, 1, kernel_size=1)
         self.activation = nn.PReLU(1)
 
         inner_channels = config.caam_in_channels // 4
         self.projection_query = nn.Linear(config.caam_in_channels, inner_channels)
         self.projection_key = nn.Linear(config.caam_in_channels, inner_channels)
         self.projection_value = nn.Linear(config.caam_in_channels, inner_channels)
-        self.output_projection = nn.Sequential(nn.Conv2d(inner_channels, config.caam_in_channels, 1, bias=False), nn.BatchNorm2d(config.caam_in_channels), nn.PReLU(config.caam_in_channels))
+        self.output_projection = nn.Sequential(nn.Conv2d(inner_channels, config.caam_in_channels, kernel_size=1, bias=False), nn.BatchNorm2d(config.caam_in_channels), nn.PReLU(config.caam_in_channels))
 
     def _patch_split(self, feature_map, bin_size):
         batch_size, channels, height, width = feature_map.size()
@@ -200,16 +200,16 @@ class AnviaNet(nn.Module):
 
         auxiliary_channels = config.encoder_out_channels // 2
         self.drivable_area_auxiliary_head = nn.Sequential(
-            nn.Conv2d(config.encoder_out_channels, auxiliary_channels, 3, padding=1, bias=False),
+            nn.Conv2d(config.encoder_out_channels, auxiliary_channels, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm2d(auxiliary_channels),
             nn.PReLU(auxiliary_channels),
-            nn.Conv2d(auxiliary_channels, config.class_count, 1),
+            nn.Conv2d(auxiliary_channels, config.class_count, kernel_size=1),
         )
         self.lane_line_auxiliary_head = nn.Sequential(
-            nn.Conv2d(config.encoder_out_channels, auxiliary_channels, 3, padding=1, bias=False),
+            nn.Conv2d(config.encoder_out_channels, auxiliary_channels, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm2d(auxiliary_channels),
             nn.PReLU(auxiliary_channels),
-            nn.Conv2d(auxiliary_channels, config.class_count, 1),
+            nn.Conv2d(auxiliary_channels, config.class_count, kernel_size=1),
         )
 
     def forward(self, images):
