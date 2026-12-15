@@ -47,7 +47,7 @@ class AnviaNetConfig:
 
     encoder_stage2_channels: int = 116
     encoder_stage3_channels: int = 232
-    encoder_stage3_block_count: int = 2
+    encoder_stage3_block_count: int = 3
     encoder_out_channels: int = 128
     encoder_epm_split_groups: int = 4
     encoder_epm_dilations: tuple = (1, 2, 5, 9)
@@ -62,11 +62,11 @@ class AnviaNetConfig:
     caam_bin_width: int = 4
 
     bottleneck_in_channels: int = 128
-    bottleneck_out_channels: int = 384
+    bottleneck_out_channels: int = 320
     bottleneck_kernel_size: int = 1
 
     drivable_area_decoder: TaskDecoderConfig = field(default_factory=lambda: TaskDecoderConfig(in_channels=64, stage1_channels=32, stage2_channels=8, skip_channels=16, attention_kernel_size=7))
-    lane_line_decoder: TaskDecoderConfig = field(default_factory=lambda: TaskDecoderConfig(in_channels=320, stage1_channels=24, stage2_channels=8, skip_channels=24, attention_kernel_size=7))
+    lane_line_decoder: TaskDecoderConfig = field(default_factory=lambda: TaskDecoderConfig(in_channels=256, stage1_channels=24, stage2_channels=8, skip_channels=24, attention_kernel_size=7))
 
     loss: LossConfig = field(default_factory=LossConfig)
 
